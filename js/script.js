@@ -42,7 +42,7 @@ let mode = 'une';
 // quand les deux bords tombent au même endroit :
 //   (petite bague + sa fraise)/2 = (grosse bague - sa fraise)/2 = décalage
 // Pièce = tenon, logement = mortaise.
-// Gabarit tenon ('plein') : grosse bague = tenon, petite bague = mortaise. Gabarit mortaise ('creux') : l'inverse.
+// Bague autour du gabarit ('plein') : grosse bague = tenon, petite bague = mortaise. Bague dans le gabarit ('creux') : l'inverse.
 function chercherCouples(bagues, fraises, avecDeux){
   const trouves=new Map();
   for(const petite of bagues) for(const grosse of bagues){
@@ -60,12 +60,6 @@ function chercherCouples(bagues, fraises, avecDeux){
     }
   }
   return [...trouves.values()].sort((a,b)=>a.decalage-b.decalage || a.grosse.bague-b.grosse.bague);
-}
-
-// Cote du gabarit pour une pièce finie donnée ; NaN si c'est impossible
-function coteGabarit(cote, couple, type){
-  if(type==='plein') return cote>2*couple.decalage ? cote-2*couple.decalage : NaN;
-  return cote>couple.grosse.fraise ? cote+2*couple.decalage : NaN;
 }
 
 const baguesValides = () => outils.bagues.map(b=>({ext:lireNombre(b.ext), int:lireNombre(b.int)})).filter(b=>b.int<b.ext);
@@ -92,8 +86,8 @@ function afficherCalcul(){
   el('btnPlein').classList.toggle('actif',plein);
   el('btnCreux').classList.toggle('actif',!plein);
   el('aideGabarit').textContent=plein
-    ? "Gabarit plein, en forme de tenon : la bague tourne autour. Grosse bague = tenon, petite bague = mortaise. Retirez ensuite le gabarit pour vider le milieu de la mortaise."
-    : "Gabarit avec une ouverture, en forme de mortaise : la bague tourne à l'intérieur. Grosse bague = mortaise, petite bague = tenon.";
+    ? "Gabarit plein : la bague tourne autour. Petite bague = mortaise, grosse bague = tenon. Pour la mortaise, retirez ensuite le gabarit et videz le milieu."
+    : "Gabarit avec une ouverture : la bague tourne dedans. Grosse bague = mortaise, petite bague = tenon.";
   const choix=el('filtreFraise'), avant=choix.value, fraises=fraisesValides();
   choix.innerHTML='';
   choix.add(new Option('Toutes',''));
@@ -103,13 +97,12 @@ function afficherCalcul(){
 }
 
 function afficherCouples(){
-  const filtre=Number(el('filtreFraise').value), texteCote=el('cote').value.trim(), cote=lireNombre(texteCote);
+  const filtre=Number(el('filtreFraise').value);
   const liste=chercherCouples(baguesValides(),fraisesValides(),mode==='deux')
     .filter(c=>!filtre || c.petite.fraise===filtre || c.grosse.fraise===filtre);
   el('titreCouples').textContent=liste.length ? `Couples possibles : ${liste.length}` : 'Couples possibles :';
   const zone=el('couples');
   zone.innerHTML='';
-  if(texteCote && isNaN(cote)) zone.innerHTML='<div class="alerte">Entrez une cote valide, par exemple 100 ou 85,5.</div>';
   if(!liste.length){
     zone.insertAdjacentHTML('beforeend','<div class="result-card">Aucun couple possible avec ces outils.<br>Ajoutez une bague ou une fraise dans « Mes outils ».</div>');
     return;
@@ -117,21 +110,15 @@ function afficherCouples(){
   liste.forEach(c=>{
     const [piece,logement]=gabarit==='plein' ? [c.grosse,c.petite] : [c.petite,c.grosse];
     const texte=o=>`Bague ${fr(o.bague)} / Fraise ${fr(o.fraise)}`;
-    let gab='';
-    if(!isNaN(cote)){
-      const g=coteGabarit(cote,c,gabarit);
-      gab=isNaN(g) ? '<div class="alerte">Tenon trop petit pour ce couple.</div>'
-        : `<div>${gabarit==='plein' ? 'Gabarit' : 'Ouverture du gabarit'} : <strong>${fr(g)} mm</strong></div>`;
-    }
     const ras=c.auRas.map(o=>`<div class="alerte">Fraise ${fr(o.fraise)} au ras de la bague ${fr(o.bague)} : vérifiez qu'elle ne frotte pas.</div>`).join('');
     const carte=document.createElement('div');
     carte.className='result-card couple';
-    carte.innerHTML=`<div class="ligne piece"><span>Tenon</span><span class="outils">${texte(piece)}</span></div>
-      <div class="ligne logement"><span>Mortaise</span><span class="outils">${texte(logement)}</span></div>
-      <div class="big">Décalage : ${fr(c.decalage)} mm</div>${gab}${ras}`;
+    carte.innerHTML=`<div class="ligne logement"><span>1. Mortaise</span><span class="outils">${texte(logement)}</span></div>
+      <div class="ligne piece"><span>2. Tenon</span><span class="outils">${texte(piece)}</span></div>
+      <div class="big">Décalage : ${fr(c.decalage)} mm</div>${ras}`;
     carte.onclick=()=>{
-      el('grandResultat').innerHTML=`<div class="petit">Tenon</div>${texte(piece)}<div class="petit" style="margin-top:20px">Mortaise</div>${texte(logement)}`;
-      el('overlayInfo').innerHTML=`<strong>Décalage : ${fr(c.decalage)} mm par côté</strong><br>Gabarit ${gabarit==='plein' ? 'plus petit' : 'plus grand'} que le tenon fini.${gab}
+      el('grandResultat').innerHTML=`<div class="petit">1. Mortaise</div>${texte(logement)}<div class="petit" style="margin-top:20px">2. Tenon, même gabarit</div>${texte(piece)}`;
+      el('overlayInfo').innerHTML=`<strong>Décalage : ${fr(c.decalage)} mm</strong><br>Le tenon et la mortaise sont plus ${gabarit==='plein' ? 'grands' : 'petits'} que le gabarit de ${fr(c.decalage)} mm sur tout le tour.
         <div style="font-size:16px;margin-top:8px">Angles rentrants du gabarit : rayon de ${fr(c.grosse.bague/2)} mm minimum, sinon la grosse bague ne suit pas la forme.</div>`;
       el('fullscreenResult').style.display='flex';
     };

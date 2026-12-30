@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bague-fraise-inclusion-cache-v2';
+const CACHE_NAME = 'bague-fraise-inclusion-cache-v4';
 const urlsToCache = [
   './',
   './index.html',
